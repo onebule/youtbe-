@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube 利基频道发现器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: rgba(255,255,255,0.08);
+    --accent: #7c5cfc;
+    --accent2: #00e5a0;
+    --accent3: #ff6b6b;
+    --text: #f0eff4;
+    --muted: #8888a0;
+    --card-r: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 2rem 2.5rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  header h1 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; }
+  header span { font-size: 13px; color: var(--muted); margin-left: 4px; }
+
+  /* ── Layout ── */
+  .layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 73px); }
+
+  /* ── Sidebar ── */
+  aside {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+  }
+  .sidebar-label {
+    font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: .75rem; padding: 0 .5rem;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px;
+    font-size: 14px; color: var(--muted);
+    cursor: pointer; transition: all .15s; margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(124,92,252,.15); color: var(--accent); }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* ── Main ── */
+  main { padding: 2rem 2.5rem; overflow-y: auto; }
+
+  /* ── Section titles ── */
+  .section-head {
+    display: flex; align-items: baseline; gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .section-head h2 { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; }
+  .section-head p { font-size: 13px; color: var(--muted); }
+
+  /* ── Tab content ── */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 1.25rem;
+  }
+
+  /* ── Niche Grid ── */
+  .niche-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+  .niche-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 1.2rem;
+    cursor: pointer;
+    transition: border-color .15s, transform .1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .niche-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .niche-card:hover { border-color: rgba(255,255,255,.2); transform: translateY(-2px); }
+  .niche-card.selected { border-color: var(--accent); }
+  .niche-card .cat-bar::before { background: var(--c, var(--accent)); }
+  .niche-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .niche-emoji { font-size: 24px; }
+  .score-badge {
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px;
+    background: rgba(0,229,160,.12); color: var(--accent2);
+  }
+  .score-badge.mid { background: rgba(255,200,0,.12); color: #ffc800; }
+  .score-badge.low { background: rgba(255,107,107,.12); color: var(--accent3); }
+  .niche-name { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .niche-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+  .niche-meta { display: flex; gap: 12px; }
+  .meta-item { font-size: 11px; color: var(--muted); }
+  .meta-item strong { display: block; font-size: 13px; color: var(--text); font-weight: 500; }
+  .bar-wrap { margin-top: 10px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width .6s ease; }
+
+  /* ── Filter bar ── */
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .filter-btn {
+    font-size: 12px; padding: 5px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); cursor: pointer; transition: all .15s;
+    font-family: 'Inter', sans-serif;
+  }
+  .filter-btn:hover { border-color: rgba(255,255,255,.2); color: var(--text); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    display: none;
+  }
+  .detail-panel.open { display: block; }
+  .detail-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+  .detail-title { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; }
+  .close-btn { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .detail-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .stat-box { background: var(--surface2); border-radius: 8px; padding: 12px; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .stat-val { font-size: 18px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; }
+  .detail-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tag {
+    font-size: 12px; padding: 4px 10px; border-radius: 6px;
+    background: var(--surface2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .detail-channels h4 { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .channel-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .channel-row:last-child { border-bottom: none; }
+  .ch-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; flex-shrink: 0;
+  }
+  .ch-info { flex: 1; }
+  .ch-name { font-size: 14px; font-weight: 500; }
+  .ch-meta { font-size: 12px; color: var(--muted); }
+  .ch-badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 20px;
+    background: rgba(124,92,252,.15); color: var(--accent);
+  }
+
+  /* ── Analyzer ── */
+  .analyzer-wrap { max-width: 680px; }
+  .input-group { margin-bottom: 1.25rem; }
+  .input-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .input-group input, .input-group select {
+    width: 100%; padding: 10px 14px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 14px;
+    font-family: 'Inter', sans-serif; outline: none;
+    transition: border-color .15s;
+  }
+  .input-group input:focus, .input-group select:focus { border-color: var(--accent); }
+  .input-group select option { background: #1e1e24; }
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 1.25rem 0; }
+  .score-item { background: var(--surface2); border-radius: 8px; padding: 14px; }
+  .score-item label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 8px; }
+  .score-item input[type=range] {
+    width: 100%; margin: 0; padding: 0;
+    background: none; border: none; accent-color: var(--accent);
+  }
+  .score-item .range-val { font-size: 20px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; color: var(--accent); }
+  .analyze-btn {
+    width: 100%; padding: 12px; border-radius: 8px;
+    background: var(--accent); border: none; color: #fff;
+    font-size: 15px; font-weight: 500; cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif; transition: opacity .15s;
+  }
+  .analyze-btn:hover { opacity: .9; }
+  .result-box {
+    margin-top: 1.5rem; background: var(--surface2);
+    border-radius: var(--card-r); padding: 1.5rem;
+    border: 1px solid var(--border); display: none;
+  }
+  .result-box.open { display: block; }
+  .result-score-circle {
+    width: 80px; height: 80px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin: 0 auto 1rem; border: 3px solid var(--accent2);
+  }
+  .result-score-circle .big { font-size: 26px; font-weight: 700; color: var(--accent2); font-family: 'Space Grotesk', sans-serif; }
+  .result-score-circle .sm { font-size: 10px; color: var(--muted); }
+  .verdict { text-align: center; font-size: 16px; font-weight: 600; margin-bottom: 1rem; font-family: 'Space Grotesk', sans-serif; }
+  .rec-list { list-style: none; }
+  .rec-list li {
+    display: flex; gap: 10px; padding: 8px 0;
+    font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border);
+    line-height: 1.5;
+  }
+  .rec-list li:last-child { border-bottom: none; }
+  .rec-list li::before { content: '→'; color: var(--accent2); flex-shrink: 0; }
+
+  /* ── Checklist ── */
+  .checklist-wrap { max-width: 700px; }
+  .check-section { margin-bottom: 1.5rem; }
+  .check-section h3 { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .05em; }
+  .check-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px; border-radius: 8px; cursor: pointer;
+    transition: background .12s; margin-bottom: 4px;
+  }
+  .check-item:hover { background: var(--surface2); }
+  .check-item input[type=checkbox] { margin-top: 2px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+  .check-item.done .check-text { text-decoration: line-through; color: var(--muted); }
+  .check-text { font-size: 14px; line-height: 1.5; }
+  .check-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .progress-bar-wrap { margin-bottom: 1.5rem; }
+  .progress-info { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent2); border-radius: 3px; transition: width .4s ease; }
+
+  /* ── Matrix ── */
+  .matrix-wrap { position: relative; }
+  .matrix-svg { width: 100%; max-width: 580px; display: block; }
+  .matrix-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1rem; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">▶</div>
+  <div>
+    <h1>YouTube 利基发现器 <span>by vidIQ × Claude</span></h1>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="sidebar-label">功能模块</div>
+    <div class="nav-item active" onclick="showTab('niches', this)">
+      <span class="icon">🔭</span> 利基市场库
+    </div>
+    <div class="nav-item" onclick="showTab('matrix', this)">
+      <span class="icon">📊</span> 竞争矩阵
+    </div>
+    <div class="nav-item" onclick="showTab('analyzer', this)">
+      <span class="icon">🧪</span> 频道评分器
+    </div>
+    <div class="nav-item" onclick="showTab('checklist', this)">
+      <span class="icon">✅</span> 分析清单
+    </div>
+
+    <div class="sidebar-label" style="margin-top:1.5rem">评分说明</div>
+    <div style="padding: 0 .5rem; font-size: 12px; color: var(--muted); line-height: 1.7;">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
+        <span style="color:var(--accent2)">●</span> 高潜力（≥70）
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
+        <span style="color:#ffc800">●</span> 中等（50-69）
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="color:var(--accent3)">●</span> 竞争激烈（&lt;50）
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ── TAB 1: Niche Library ── -->
+    <div id="tab-niches" class="tab-content active">
+      <div class="section-head">
+        <h2>潜力利基市场库</h2>
+        <p>基于增长速度、竞争度、变现潜力综合评分</p>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterNiches('all',this)">全部</button>
+        <button class="filter-btn" onclick="filterNiches('tech',this)">科技</button>
+        <button class="filter-btn" onclick="filterNiches('finance',this)">财经</button>
+        <button class="filter-btn" onclick="filterNiches('health',this)">健康</button>
+        <button class="filter-btn" onclick="filterNiches('education',this)">教育</button>
+        <button class="filter-btn" onclick="filterNiches('lifestyle',this)">生活</button>
+        <button class="filter-btn" onclick="filterNiches('creative',this)">创意</button>
+      </div>
+
+      <div id="detail-panel" class="detail-panel"></div>
+      <div class="niche-grid" id="niche-grid"></div>
+    </div>
+
+    <!-- ── TAB 2: Matrix ── -->
+    <div id="tab-matrix" class="tab-content">
+      <div class="section-head">
+        <h2>竞争 × 增长 矩阵</h2>
+        <p>一眼看清哪个赛道值得入场</p>
+      </div>
+      <div class="card">
+        <svg class="matrix-svg" viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#444"/>
+            </marker>
+          </defs>
+          <!-- axes -->
+          <line x1="60" y1="360" x2="530" y2="360" stroke="#444" stroke-width="1.5" marker-end="url(#ah)"/>
+          <line x1="60" y1="360" x2="60" y2="20" stroke="#444" stroke-width="1.5" marker-end="url(#ah)"/>
+          <!-- grid -->
+          <line x1="295" y1="25" x2="295" y2="360" stroke="#222" stroke-width="1" stroke-dasharray="4,4"/>
+          <line x1="60" y1="192" x2="525" y2="192" stroke="#222" stroke-width="1" stroke-dasharray="4,4"/>
+          <!-- quadrant labels -->
+          <text x="90" y="50" fill="#7c5cfc" font-size="11" font-family="Inter">🌱 潜力蓝海</text>
+          <text x="350" y="50" fill="#ffc800" font-size="11" font-family="Inter">⚡ 高增长红海</text>
+          <text x="90" y="390" fill="#666" font-size="11" font-family="Inter">😴 低竞争低增长</text>
+          <text x="340" y="390" fill="#ff6b6b" font-size="11" font-family="Inter">💀 拥挤且增长慢</text>
+          <!-- axis labels -->
+          <text x="270" y="400" fill="#666" font-size="12" font-family="Inter" text-anchor="middle">竞争激烈程度 →</text>
+          <text x="20" y="200" fill="#666" font-size="12" font-family="Inter" text-anchor="middle" transform="rotate(-90,20,200)">增长速度 →</text>
+          <!-- bubbles will be injected by JS -->
+          <g id="matrix-bubbles"></g>
+        </svg>
+        <div class="matrix-legend" id="matrix-legend"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB 3: Analyzer ── -->
+    <div id="tab-analyzer" class="tab-content">
+      <div class="section-head">
+        <h2>频道潜力评分器</h2>
+        <p>输入频道关键指标，获得入场建议</p>
+      </div>
+      <div class="analyzer-wrap">
+        <div class="card">
+          <div class="input-group">
+            <label>频道名称（备注用）</label>
+            <input type="text" id="ch-name" placeholder="e.g. TechWithTim">
+          </div>
+          <div class="input-group">
+            <label>频道订阅数</label>
+            <input type="number" id="ch-subs" placeholder="e.g. 15000">
+          </div>
+          <div class="input-group">
+            <label>平均单视频播放量</label>
+            <input type="number" id="ch-views" placeholder="e.g. 50000">
+          </div>
+          <div class="input-group">
+            <label>频道所在利基</label>
+            <select id="ch-niche">
+              <option value="">-- 选择利基 --</option>
+              <option value="ai">AI / 自动化</option>
+              <option value="finance">个人理财</option>
+              <option value="dev">软件开发</option>
+              <option value="health">健康 / 健身</option>
+              <option value="language">语言学习</option>
+              <option value="creator">内容创作</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+
+          <div class="score-grid">
+            <div class="score-item">
+              <label>内容一致性（1-10）</label>
+              <div class="range-val" id="v-consistency">5</div>
+              <input type="range" min="1" max="10" value="5" oninput="document.getElementById('v-consistency').textContent=this.value">
+            </div>
+            <div class="score-item">
+              <label>封面/标题质量（1-10）</label>
+              <div class="range-val" id="v-thumb">5</div>
+              <input type="range" min="1" max="10" value="5" oninput="document.getElementById('v-thumb').textContent=this.value">
+            </div>
+            <div class="score-item">
+              <label>发布频率（周）</label>
+              <div class="range-val" id="v-freq">1</div>
+              <input type="range" min="0" max="7" value="1" oninput="document.getElementById('v-freq').textContent=this.value">
+            </div>
+            <div class="score-item">
+              <label>评论互动活跃度（1-10）</label>
+              <div class="range-val" id="v-engage">5</div>
+              <input type="range" min="1" max="10" value="5" oninput="document.getElementById('v-engage').textContent=this.value">
+            </div>
+          </div>
+
+          <button class="analyze-btn" onclick="analyzeChannel()">开始分析 →</button>
+
+          <div class="result-box" id="result-box">
+            <div class="result-score-circle" id="score-circle">
+              <span class="big" id="final-score">0</span>
+              <span class="sm">/ 100</span>
+            </div>
+            <div class="verdict" id="verdict-text"></div>
+            <ul class="rec-list" id="rec-list"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB 4: Checklist ── -->
+    <div id="tab-checklist" class="tab-content">
+      <div class="section-head">
+        <h2>频道调研清单</h2>
+        <p>系统化评估一个利基频道是否值得跟进</p>
+      </div>
+      <div class="checklist-wrap">
+        <div class="progress-bar-wrap">
+          <div class="progress-info">
+            <span>完成进度</span>
+            <span id="progress-text">0 / 0</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        </div>
+        <div id="checklist-container"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── DATA ──
+const niches = [
+  {
+    id:'ai-tools', cat:'tech', emoji:'🤖', name:'AI 工具实测', score:88,
+    sub:'测评各类 AI 工具使用场景，帮助职场人提效',
+    competition:'低', growth:'极高', cpm:'$8-15',
+    tags:['AI','效率','教程','工具对比'],
+    x:130, y:60,
+    channels:[
+      {name:'Matt Wolfe', subs:'900K', growth:'+42%/年', badge:'爆发期', color:'#7c5cfc'},
+      {name:'Tina Huang', subs:'180K', growth:'+280%/年', badge:'蓝海新星', color:'#00e5a0'},
+      {name:'The AI Advantage', subs:'320K', growth:'+150%/年', badge:'上升期', color:'#ffc800'},
+    ],
+    why:'企业 AI 采用加速，职场人强烈需求工具教程；中文市场几乎空白'
+  },
+  {
+    id:'ai-side-income', cat:'finance', emoji:'💰', name:'AI 副业变现', score:85,
+    sub:'用 AI 工具做自由职业/副业，真实收入分享',
+    competition:'中低', growth:'高', cpm:'$12-20',
+    tags:['副业','赚钱','AI','自由职业'],
+    x:200, y:80,
+    channels:[
+      {name:'Greg Isenberg', subs:'250K', growth:'+190%/年', badge:'爆发期', color:'#7c5cfc'},
+      {name:'Starter Story', subs:'600K', growth:'+35%/年', badge:'成熟', color:'#ffc800'},
+    ],
+    why:'失业焦虑+AI浪潮双驱动，变现类内容 CPM 高，私域转化强'
+  },
+  {
+    id:'micro-saas', cat:'tech', emoji:'🛠️', name:'Micro SaaS 创业', score:82,
+    sub:'一个人用 AI/无代码工具建立小型 SaaS 产品',
+    competition:'低', growth:'高', cpm:'$10-18',
+    tags:['创业','SaaS','无代码','独立开发者'],
+    x:120, y:95,
+    channels:[
+      {name:'Marc Lou', subs:'90K', growth:'+400%/年', badge:'蓝海新星', color:'#00e5a0'},
+      {name:'Pieter Levels', subs:'45K', growth:'+200%/年', badge:'蓝海新星', color:'#00e5a0'},
+    ],
+    why:'独立开发者文化兴起，受众高净值，课程/工具变现路径清晰'
+  },
+  {
+    id:'language-ai', cat:'education', emoji:'🌏', name:'AI 辅助语言学习', score:79,
+    sub:'用 ChatGPT、Duolingo AI 等工具高效学外语',
+    competition:'低', growth:'高', cpm:'$5-10',
+    tags:['语言学习','AI','英语','日语'],
+    x:150, y:120,
+    channels:[
+      {name:'Dreaming Spanish', subs:'1.8M', growth:'+25%/年', badge:'龙头', color:'#ffc800'},
+      {name:'Refold', subs:'120K', growth:'+60%/年', badge:'上升期', color:'#00e5a0'},
+    ],
+    why:'AI 工具降低语言学习门槛，细分语种空间大'
+  },
+  {
+    id:'longevity', cat:'health', emoji:'🧬', name:'长寿与抗衰科学', score:83,
+    sub:'解读最新抗衰研究，睡眠、NMN、间歇断食等',
+    competition:'中低', growth:'极高', cpm:'$9-16',
+    tags:['健康','长寿','科学','生物黑客'],
+    x:165, y:75,
+    channels:[
+      {name:'Huberman Lab', subs:'5.8M', growth:'+28%/年', badge:'龙头', color:'#ffc800'},
+      {name:'Peter Attia', subs:'1.1M', growth:'+45%/年', badge:'成长期', color:'#00e5a0'},
+    ],
+    why:'中文圈几乎没有高质量长寿科学频道，受众高学历高消费'
+  },
+  {
+    id:'personal-finance-asia', cat:'finance', emoji:'📈', name:'亚洲视角个人理财', score:77,
+    sub:'针对亚裔/华人的理财规划，ETF、美股、房产',
+    competition:'中', growth:'中高', cpm:'$10-22',
+    tags:['理财','投资','ETF','华人'],
+    x:290, y:100,
+    channels:[
+      {name:'Kelvin Learns Investing', subs:'250K', growth:'+55%/年', badge:'上升期', color:'#00e5a0'},
+      {name:'Humphrey Yang', subs:'1.2M', growth:'+20%/年', badge:'成熟', color:'#ffc800'},
+    ],
+    why:'华人理财需求大，中英双语内容稀缺，金融 CPM 全品类最高'
+  },
+  {
+    id:'faceless-automation', cat:'creative', emoji:'🎬', name:'无脸频道运营', score:74,
+    sub:'如何用 AI 自动化运营不露脸的 YouTube 频道',
+    competition:'中高', growth:'高', cpm:'$6-12',
+    tags:['自动化','无脸','YouTube','被动收入'],
+    x:370, y:90,
+    channels:[
+      {name:'Jake Thomas', subs:'180K', growth:'+85%/年', badge:'上升期', color:'#00e5a0'},
+      {name:'Shinefy', subs:'550K', growth:'+120%/年', badge:'爆发期', color:'#7c5cfc'},
+    ],
+    why:'AI 工具大幅降低内容生产成本，Meta 广告主转向 YouTube'
+  },
+  {
+    id:'mental-performance', cat:'health', emoji:'🧠', name:'认知与心理表现', score:80,
+    sub:'专注力、记忆力、情绪管理的科学方法',
+    competition:'中', growth:'高', cpm:'$7-14',
+    tags:['心理学','专注','表现','神经科学'],
+    x:250, y:88,
+    channels:[
+      {name:'Andrew Huberman', subs:'5.8M', growth:'+28%', badge:'龙头', color:'#ffc800'},
+      {name:'Ali Abdaal', subs:'5.3M', growth:'+15%', badge:'成熟', color:'#ffc800'},
+    ],
+    why:'职场压力叠加心理健康意识提升，细分切口多（ADHD、高考、职场）'
+  },
+  {
+    id:'diy-hardware', cat:'creative', emoji:'⚙️', name:'DIY 硬件改造', score:68,
+    sub:'树莓派、3D 打印、智能家居 DIY 项目',
+    competition:'中', growth:'中', cpm:'$5-9',
+    tags:['DIY','硬件','3D打印','智能家居'],
+    x:310, y:200,
+    channels:[
+      {name:'Jeff Geerling', subs:'730K', growth:'+18%/年', badge:'成熟', color:'#ffc800'},
+    ],
+    why:'高粘性受众，硬件联盟变现稳定，但增长速度中等'
+  },
+  {
+    id:'prompt-engineering', cat:'education', emoji:'✍️', name:'提示词工程', score:71,
+    sub:'深度教学如何写出高质量 AI 提示词',
+    competition:'中低', growth:'中高', cpm:'$7-13',
+    tags:['ChatGPT','提示词','AI技能','教程'],
+    x:200, y:155,
+    channels:[
+      {name:'Riley Brown', subs:'60K', growth:'+180%/年', badge:'蓝海新星', color:'#00e5a0'},
+    ],
+    why:'企业培训需求大，B 端变现潜力强，竞争者少'
+  },
+  {
+    id:'stoic-minimalism', cat:'lifestyle', emoji:'🌿', name:'斯多葛极简主义', score:65,
+    sub:'极简生活、斯多葛哲学、有意识消费',
+    competition:'高', growth:'中', cpm:'$4-8',
+    tags:['极简','哲学','生活方式','断舍离'],
+    x:400, y:220,
+    channels:[
+      {name:'Matt D\'Avella', subs:'4M', growth:'+8%/年', badge:'成熟', color:'#ffc800'},
+    ],
+    why:'赛道成熟但差异化机会存在，需要强烈个人品牌'
+  },
+  {
+    id:'career-pivot', cat:'education', emoji:'🚀', name:'职业转型', score:76,
+    sub:'从传统行业转入科技/创意/远程工作的路径',
+    competition:'中', growth:'高', cpm:'$9-18',
+    tags:['职业','转型','远程工作','技能'],
+    x:275, y:105,
+    channels:[
+      {name:'Codecademy', subs:'600K', growth:'+12%/年', badge:'成熟', color:'#ffc800'},
+      {name:'Ken Jee', subs:'290K', growth:'+25%/年', badge:'上升期', color:'#00e5a0'},
+    ],
+    why:'经济不确定性驱动求职转型需求，在线课程变现路径成熟'
+  },
+];
+
+const checklistData = [
+  {
+    section: '📡 基础数据核查',
+    items: [
+      {text:'订阅数 vs 平均播放量比值', note:'健康比值：播放量 > 订阅数 10-30%（说明算法在推流）'},
+      {text:'近 30 天上传频率', note:'每周至少 1 条才有算法权重'},
+      {text:'频道创建时间 vs 成长速度', note:'< 2 年到达 50K 订阅 = 快速增长信号'},
+      {text:'是否有异常增长视频（爆款）', note:'用 vidIQ 查 outlier score > 5x'},
+    ]
+  },
+  {
+    section: '🎯 利基定位分析',
+    items: [
+      {text:'频道主题是否清晰聚焦', note:'避免什么都做的泛内容频道'},
+      {text:'目标受众是否精准可描述', note:'能说出 "25-35岁想副业的工程师" 这样的画像'},
+      {text:'与顶级竞品有差异化角度', note:'价格、格式、受众年龄、地区都可以是差异点'},
+      {text:'是否有持续的内容系列', note:'系列内容可以驱动追更和订阅'},
+    ]
+  },
+  {
+    section: '💰 变现潜力评估',
+    items: [
+      {text:'是否有相关高 CPM 广告主', note:'金融/科技/B2B CPM 是娱乐的 3-5 倍'},
+      {text:'是否有课程/会员产品空间', note:'教育类利基变现天花板更高'},
+      {text:'是否有联盟营销机会', note:'检查竞品的 Description 里有哪些联盟链接'},
+      {text:'是否适合品牌合作', note:'受众购买力高、品牌调性匹配'},
+    ]
+  },
+  {
+    section: '🔍 竞争格局扫描',
+    items: [
+      {text:'Top 5 频道的最新视频点赞/评论比', note:'< 1% 说明观众不够活跃'},
+      {text:'是否有频道在过去 1 年快速崛起', note:'新人能崛起说明算法还在扶持该赛道'},
+      {text:'竞品评论区常见抱怨', note:'这些就是你的差异化机会'},
+      {text:'有无中文或双语频道空缺', note:'英文赛道成熟但中文空白 = 巨大机会'},
+    ]
+  },
+  {
+    section: '⚡ 你自身的匹配度',
+    items: [
+      {text:'你是否能坚持输出 6-12 个月', note:'大多数频道在 3-6 个月时放弃'},
+      {text:'你是否有该领域独特视角/经验', note:'亲身经历 > 二手信息汇总'},
+      {text:'你是否能每周产出 1 条内容', note:'先保证频率，再优化质量'},
+      {text:'你是否愿意在这个话题上深耕', note:'算法奖励垂直深度，不奖励广度'},
+    ]
+  },
+];
+
+// ── STATE ──
+let currentCat = 'all';
+let selectedNiche = null;
+
+// ── RENDER NICHES ──
+function renderNiches() {
+  const grid = document.getElementById('niche-grid');
+  const filtered = currentCat === 'all' ? niches : niches.filter(n => n.cat === currentCat);
+  grid.innerHTML = filtered.map(n => {
+    const s = n.score;
+    const badgeClass = s >= 80 ? '' : s >= 65 ? 'mid' : 'low';
+    const badgeLabel = s >= 80 ? '高潜力' : s >= 65 ? '中等' : '竞争激烈';
+    const growthPct = Math.round((s - 40) * 1.4);
+    const compPct = 100 - growthPct + 15;
+    return `
+    <div class="niche-card${selectedNiche === n.id ? ' selected' : ''}" onclick="showNicheDetail('${n.id}')">
+      <div class="niche-header">
+        <span class="niche-emoji">${n.emoji}</span>
+        <span class="score-badge ${badgeClass}">${badgeLabel} ${n.score}</span>
+      </div>
+      <div class="niche-name">${n.name}</div>
+      <div class="niche-sub">${n.sub}</div>
+      <div class="niche-meta">
+        <div class="meta-item"><strong>${n.competition}</strong>竞争</div>
+        <div class="meta-item"><strong>${n.growth}</strong>增长</div>
+        <div class="meta-item"><strong>${n.cpm}</strong>CPM</div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>增长潜力</span><span>${growthPct}%</span></div>
+        <div class="bar"><div class="bar-fill" style="width:${growthPct}%;background:var(--accent2)"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showNicheDetail(id) {
+  const n = niches.find(x => x.id === id);
+  if (!n) return;
+  selectedNiche = id;
+  renderNiches();
+  const panel = document.getElementById('detail-panel');
+  panel.innerHTML = `
+    <div class="detail-top">
+      <div>
+        <div style="font-size:28px;margin-bottom:4px">${n.emoji}</div>
+        <div class="detail-title">${n.name}</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">${n.why}</div>
+      </div>
+      <button class="close-btn" onclick="closeDetail()">×</button>
+    </div>
+    <div class="detail-grid">
+      <div class="stat-box"><div class="stat-label">潜力评分</div><div class="stat-val" style="color:var(--accent2)">${n.score}</div></div>
+      <div class="stat-box"><div class="stat-label">竞争强度</div><div class="stat-val">${n.competition}</div></div>
+      <div class="stat-box"><div class="stat-label">预估 CPM</div><div class="stat-val">${n.cpm}</div></div>
+      <div class="stat-box"><div class="stat-label">增长趋势</div><div class="stat-val">${n.growth}</div></div>
+    </div>
+    <div class="detail-tags">${n.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+    <div class="detail-channels">
+      <h4>代表性频道参考</h4>
+      ${n.channels.map(c => `
+        <div class="channel-row">
+          <div class="ch-avatar" style="background:${c.color}22;color:${c.color}">${c.name[0]}</div>
+          <div class="ch-info">
+            <div class="ch-name">${c.name}</div>
+            <div class="ch-meta">订阅 ${c.subs} · 年增长 ${c.growth}</div>
+          </div>
+          <span class="ch-badge">${c.badge}</span>
+        </div>
+      `).join('')}
+    </div>`;
+  panel.classList.add('open');
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function closeDetail() {
+  selectedNiche = null;
+  document.getElementById('detail-panel').classList.remove('open');
+  renderNiches();
+}
+
+function filterNiches(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  closeDetail();
+  renderNiches();
+}
+
+// ── MATRIX ──
+function renderMatrix() {
+  const g = document.getElementById('matrix-bubbles');
+  const legend = document.getElementById('matrix-legend');
+  const colors = {tech:'#7c5cfc', finance:'#00e5a0', health:'#ff6b6b', education:'#ffc800', lifestyle:'#888', creative:'#38bdf8'};
+  const catNames = {tech:'科技',finance:'财经',health:'健康',education:'教育',lifestyle:'生活',creative:'创意'};
+  const seen = {};
+
+  g.innerHTML = niches.map(n => {
+    const r = Math.max(10, Math.min(22, (n.score - 55) * 0.9));
+    const col = colors[n.cat] || '#888';
+    seen[n.cat] = col;
+    return `
+      <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${col}" fill-opacity="0.25" stroke="${col}" stroke-width="1.5"/>
+      <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-size="9" fill="${col}" font-family="Inter">${n.emoji}</text>
+      <title>${n.name} (${n.score})</title>`;
+  }).join('');
+
+  legend.innerHTML = Object.entries(seen).map(([k,v]) =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${v}"></div>${catNames[k]}</div>`
+  ).join('');
+}
+
+// ── ANALYZER ──
+function analyzeChannel() {
+  const subs = parseInt(document.getElementById('ch-subs').value) || 0;
+  const views = parseInt(document.getElementById('ch-views').value) || 0;
+  const niche = document.getElementById('ch-niche').value;
+  const consistency = parseInt(document.getElementById('v-consistency').value);
+  const thumb = parseInt(document.getElementById('v-thumb').value);
+  const freq = parseInt(document.getElementById('v-freq').value);
+  const engage = parseInt(document.getElementById('v-engage').value);
+
+  let score = 0;
+  const recs = [];
+
+  // View/Sub ratio
+  const ratio = subs > 0 ? views / subs : 0;
+  if (ratio > 0.5) { score += 25; } else if (ratio > 0.2) { score += 15; recs.push('播放/订阅比偏低，尝试改进封面和标题点击率'); } else { score += 5; recs.push('播放量远低于订阅数，算法可能在限流——检查发布时间和内容质量'); }
+
+  // Niche bonus
+  const nicheBonus = {ai:15, finance:12, dev:10, health:10, language:8, creator:8, other:5};
+  score += nicheBonus[niche] || 5;
+  if (!niche) recs.push('填写利基方向可以获得更准确的分析');
+
+  // Scores
+  score += Math.round(consistency * 1.5);
+  score += Math.round(thumb * 1.5);
+  score += Math.min(freq * 3, 15);
+  score += Math.round(engage * 1.2);
+
+  if (consistency < 6) recs.push('内容一致性不足，建议确定固定发布主题和风格');
+  if (thumb < 6) recs.push('封面/标题质量有提升空间，参考同赛道高点击率频道');
+  if (freq < 2) recs.push('发布频率偏低，算法倾向于稳定更新的频道');
+  if (engage < 6) recs.push('主动在评论区回复观众，互动率影响算法分发');
+
+  score = Math.min(score, 100);
+
+  const box = document.getElementById('result-box');
+  document.getElementById('final-score').textContent = score;
+  const circle = document.getElementById('score-circle');
+  const verdictEl = document.getElementById('verdict-text');
+
+  if (score >= 75) {
+    circle.style.borderColor = '#00e5a0';
+    document.getElementById('final-score').style.color = '#00e5a0';
+    verdictEl.textContent = '✅ 高潜力频道 — 值得深度研究或跟进';
+  } else if (score >= 55) {
+    circle.style.borderColor = '#ffc800';
+    document.getElementById('final-score').style.color = '#ffc800';
+    verdictEl.textContent = '⚡ 中等潜力 — 有机会但需要改进';
+  } else {
+    circle.style.borderColor = '#ff6b6b';
+    document.getElementById('final-score').style.color = '#ff6b6b';
+    verdictEl.textContent = '⚠️ 潜力有限 — 建议寻找更好的赛道';
+  }
+
+  if (recs.length === 0) recs.push('各项指标良好！持续保持并扩大内容规模');
+
+  document.getElementById('rec-list').innerHTML = recs.map(r => `<li>${r}</li>`).join('');
+  box.classList.add('open');
+}
+
+// ── CHECKLIST ──
+function renderChecklist() {
+  const container = document.getElementById('checklist-container');
+  container.innerHTML = checklistData.map((section, si) => `
+    <div class="check-section">
+      <h3>${section.section}</h3>
+      ${section.items.map((item, ii) => `
+        <label class="check-item" id="ci-${si}-${ii}">
+          <input type="checkbox" onchange="updateChecklist(${si},${ii},this.checked)">
+          <div>
+            <div class="check-text">${item.text}</div>
+            <div class="check-note">${item.note}</div>
+          </div>
+        </label>
+      `).join('')}
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function updateChecklist(si, ii, checked) {
+  const el = document.getElementById(`ci-${si}-${ii}`);
+  if (checked) el.classList.add('done');
+  else el.classList.remove('done');
+  updateProgress();
+}
+
+function updateProgress() {
+  const all = document.querySelectorAll('.check-item input');
+  const done = document.querySelectorAll('.check-item input:checked');
+  const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = `${done.length} / ${all.length}`;
+}
+
+// ── TABS ──
+function showTab(id, navEl) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  navEl.classList.add('active');
+  if (id === 'matrix') renderMatrix();
+}
+
+// ── INIT ──
+renderNiches();
+renderChecklist();
+</script>
+</body>
+</html>
